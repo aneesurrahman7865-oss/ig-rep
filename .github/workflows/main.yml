@@ -25,4 +25,4 @@ jobs:
           pip install -r requirements.txt
 
       - name: Check Python syntax
-        run: python -m py_compile Instareport_bot.py
+        run: python -m py_compile igbann.py
