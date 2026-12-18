@@ -8,7 +8,7 @@ import sys, subprocess, importlib
 from aiogram import BaseMiddleware
 import os
 
-ACCESS_PASSWORD = os.getenv("RZBOT")
+ACCESS_PASSWORD = "RZBOT"
 AUTHORIZED_USERS = set()
 
 class PasswordMiddleware(BaseMiddleware):
