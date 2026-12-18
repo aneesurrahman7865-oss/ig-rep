@@ -5,24 +5,17 @@
 # ============================================================
 
 
-import sys
-import subprocess
-import importlib
-import os
 
+import sys, subprocess, importlib, os
 from aiogram import BaseMiddleware
-from aiogram.types import (
-    FSInputFile,
-    InlineKeyboardMarkup,
-    InlineKeyboardButton
-)
+from aiogram.types import FSInputFile, InlineKeyboardMarkup, InlineKeyboardButton
 
 ACCESS_PASSWORD = "RZBOT"
 AUTHORIZED_USERS = set()
 
 CHANNELS = [
     ("@lostanz", "https://t.me/lostanz"),
-    ("@clanredzonee", "https://t.me/clanredzonee"),
+    ("@clanredzonee", "https://t.me/clanredzonee")
 ]
 
 PHOTO_PATH = os.path.join(
@@ -47,11 +40,7 @@ class PasswordMiddleware(BaseMiddleware):
 
         if event.text == "/start":
 
-            username = (
-                f"@{user.username}"
-                if user.username
-                else user.first_name
-            )
+            username = f"@{user.username}" if user.username else user.first_name
 
             keyboard = InlineKeyboardMarkup(
                 inline_keyboard=[
@@ -64,14 +53,19 @@ class PasswordMiddleware(BaseMiddleware):
                             text="Join Channel 2",
                             url="https://t.me/clanredzonee"
                         )
+                    ],
+                    [
+                        InlineKeyboardButton(
+                            text="✅ VERIFY",
+                            callback_data="verify_join"
+                        )
                     ]
                 ]
             )
 
             caption = (
                 f"Hey {username}!\n\n"
-                "Please Join All My Update Channels To Use Me!\n\n"
-                "Join both channels and enter the password."
+                "Please Join All My Update Channels To Use Me!"
             )
 
             if os.path.isfile(PHOTO_PATH):
@@ -90,44 +84,45 @@ class PasswordMiddleware(BaseMiddleware):
 
         if (event.text or "").strip() == ACCESS_PASSWORD:
 
-            bot = data["bot"]
-
-            for channel, link in CHANNELS:
-                try:
-                    member = await bot.get_chat_member(
-                        chat_id=channel,
-                        user_id=user.id
-                    )
-
-                    if member.status not in (
-                        "member",
-                        "administrator",
-                        "creator"
-                    ):
-                        await event.answer(
-                            f"❌ Join both channels first!\n{link}"
-                        )
-                        return
-
-                except Exception:
-                    await event.answer(
-                        "⚠️ Cannot verify channel membership. "
-                        "Please try again later."
-                    )
-                    return
-
-            AUTHORIZED_USERS.add(user.id)
-
             await event.answer(
-                "✅ Access granted! Send /start again."
+                "⚠️ First click VERIFY and complete channel verification."
             )
             return
 
         await event.answer("❌ Wrong password!")
 
 
+class VerifyCallback:
+
+    async def __call__(self, callback: CallbackQuery):
+        user = callback.from_user
+
+        for channel, link in CHANNELS:
+            try:
+                member = await callback.bot.get_chat_member(
+                    chat_id=channel,
+                    user_id=user.id
+                )
+
+                if member.status not in ("member", "administrator", "creator"):
+                    await callback.answer(
+                        "❌ Please join both channels first!",
+                        show_alert=True
+                    )
+                    return
+
+            except Exception:
+                await callback.answer(
+                    "⚠️ Membership check failed. Try again later.",
+                    show_alert=True
+                )
+                return
+
+        await callback.message.answer("✅ Verification successful!\n\n🔐 Enter password:")
+        await callback.answer()
+
+
 def _ensure_pip_basics():
-    """Ensure pip/setuptools/wheel are usable on desktop & mobile/Termux."""
     for pkg in ("pip", "setuptools", "wheel"):
         try:
             importlib.import_module(pkg)
@@ -147,6 +142,7 @@ def _run_pip(args: list[str]) -> subprocess.CompletedProcess:
         )
 
     return r
+  
 
 
 def _auto_import(mod_name: str, pip_spec: str | None = None):
