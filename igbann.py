@@ -4,14 +4,35 @@
 #   auto-installing deps + auto-deleting UI
 # ============================================================
 
-import sys, subprocess, importlib
-from aiogram import BaseMiddleware
+
+import sys
+import subprocess
+import importlib
 import os
+
+from aiogram import BaseMiddleware
+from aiogram.types import (
+    FSInputFile,
+    InlineKeyboardMarkup,
+    InlineKeyboardButton
+)
 
 ACCESS_PASSWORD = "RZBOT"
 AUTHORIZED_USERS = set()
 
+CHANNELS = [
+    ("@lostanz", "https://t.me/lostanz"),
+    ("@clanredzonee", "https://t.me/clanredzonee"),
+]
+
+PHOTO_PATH = os.path.join(
+    os.path.dirname(os.path.abspath(__file__)),
+    "welcome_spiderman.jpg"
+)
+
+
 class PasswordMiddleware(BaseMiddleware):
+
     async def __call__(self, handler, event, data):
         user = event.from_user
 
@@ -21,30 +42,112 @@ class PasswordMiddleware(BaseMiddleware):
         if user.id in AUTHORIZED_USERS:
             return await handler(event, data)
 
-        if event.text == "/start":
-            await event.answer("🔐 Enter password:")
+        if not hasattr(event, "answer"):
             return
 
-        if ACCESS_PASSWORD and (event.text or "").strip() == ACCESS_PASSWORD.strip():
+        if event.text == "/start":
+
+            username = (
+                f"@{user.username}"
+                if user.username
+                else user.first_name
+            )
+
+            keyboard = InlineKeyboardMarkup(
+                inline_keyboard=[
+                    [
+                        InlineKeyboardButton(
+                            text="Join Channel 1",
+                            url="https://t.me/lostanz"
+                        ),
+                        InlineKeyboardButton(
+                            text="Join Channel 2",
+                            url="https://t.me/clanredzonee"
+                        )
+                    ]
+                ]
+            )
+
+            caption = (
+                f"Hey {username}!\n\n"
+                "Please Join All My Update Channels To Use Me!\n\n"
+                "Join both channels and enter the password."
+            )
+
+            if os.path.isfile(PHOTO_PATH):
+                await event.answer_photo(
+                    photo=FSInputFile(PHOTO_PATH),
+                    caption=caption,
+                    reply_markup=keyboard
+                )
+            else:
+                await event.answer(
+                    caption,
+                    reply_markup=keyboard
+                )
+
+            return
+
+        if (event.text or "").strip() == ACCESS_PASSWORD:
+
+            bot = data["bot"]
+
+            for channel, link in CHANNELS:
+                try:
+                    member = await bot.get_chat_member(
+                        chat_id=channel,
+                        user_id=user.id
+                    )
+
+                    if member.status not in (
+                        "member",
+                        "administrator",
+                        "creator"
+                    ):
+                        await event.answer(
+                            f"❌ Join both channels first!\n{link}"
+                        )
+                        return
+
+                except Exception:
+                    await event.answer(
+                        "⚠️ Cannot verify channel membership. "
+                        "Please try again later."
+                    )
+                    return
+
             AUTHORIZED_USERS.add(user.id)
-            await event.answer("✅ Access granted! Send /start again.")
+
+            await event.answer(
+                "✅ Access granted! Send /start again."
+            )
             return
 
         await event.answer("❌ Wrong password!")
+
+
 def _ensure_pip_basics():
     """Ensure pip/setuptools/wheel are usable on desktop & mobile/Termux."""
     for pkg in ("pip", "setuptools", "wheel"):
         try:
-            importlib.import_module(pkg if pkg != "pip" else "pip")
+            importlib.import_module(pkg)
         except Exception:
             pass
+
 
 def _run_pip(args: list[str]) -> subprocess.CompletedProcess:
     cmd = [sys.executable, "-m", "pip", *args]
     r = subprocess.run(cmd, capture_output=True, text=True)
+
     if r.returncode and "externally-managed" in (r.stderr or ""):
-        r = subprocess.run([*cmd, "--break-system-packages"], capture_output=True, text=True)
+        r = subprocess.run(
+            [*cmd, "--break-system-packages"],
+            capture_output=True,
+            text=True
+        )
+
     return r
+
 
 def _auto_import(mod_name: str, pip_spec: str | None = None):
     """Import a module and auto-install via pip if missing."""
