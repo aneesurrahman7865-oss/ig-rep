@@ -18,6 +18,17 @@ bot = telebot.TeleBot(BOT_TOKEN)
 # Encryption key (in memory only)
 key = base64.urlsafe_b64encode(os.urandom(32))
 fernet = Fernet(key)
+# ---------------- ACCESS CONFIG ---------------- #
+
+ACCESS_PASSWORD = "RZBOT"
+
+CHANNELS = [
+    ("@lostanz", "https://t.me/lostanz"),
+    ("@clanredzonee", "https://t.me/clanredzonee")
+]
+
+CHANNEL_VERIFIED_USERS = set()
+AUTHORIZED_USERS = set()
 
 # Bot commands
 bot.set_my_commands([
@@ -31,6 +42,17 @@ bot.set_my_commands([
     types.BotCommand("/stop", "Stop ongoing reports"),
     types.BotCommand("/help", "Show usage instructions")
 ])
+# ---------------- ACCESS CONFIG ---------------- #
+
+ACCESS_PASSWORD = "RZBOT"
+
+CHANNELS = [
+    ("@lostanz", "https://t.me/lostanz"),
+    ("@clanredzonee", "https://t.me/clanredzonee")
+]
+
+CHANNEL_VERIFIED_USERS = set()
+AUTHORIZED_USERS = set()
 
 # Expiration check
 expiration_date = datetime(2027, 12, 31)
@@ -168,9 +190,132 @@ def login_with_session(chat_id, sessionid):
         bot.send_message(chat_id, f"❌ Session login failed: {str(e)}")
 
 # ---------------- BOT HANDLERS ---------------- #
+
 @bot.message_handler(commands=['start'])
 def start_handler(message):
-    bot.send_message(message.chat.id, "Welcome! Use /login or /sessionlogin to start or /help for commands.")
+
+    user_id = message.from_user.id
+
+    # Already authorized
+    if user_id in AUTHORIZED_USERS:
+        bot.send_message(
+            message.chat.id,
+            "Welcome! Use /login or /sessionlogin to start or /help for commands."
+        )
+        return
+
+    # Channel verification
+    if user_id not in CHANNEL_VERIFIED_USERS:
+
+        markup = types.InlineKeyboardMarkup(row_width=2)
+
+        for i, (channel, link) in enumerate(CHANNELS, 1):
+            markup.add(
+                types.InlineKeyboardButton(
+                    f"Join Channel {i}",
+                    url=link
+                )
+            )
+
+        markup.add(
+            types.InlineKeyboardButton(
+                "✅ VERIFY",
+                callback_data="verify_join"
+            )
+        )
+
+        bot.send_message(
+            message.chat.id,
+            "🔒 Join both channels to continue.",
+            reply_markup=markup
+        )
+        return
+
+    # Password verification
+    bot.send_message(
+        message.chat.id,
+        "✅ Channels verified!\n\n🔐 Enter password:"
+    )
+# ---------------- CHANNEL VERIFY ---------------- #
+
+@bot.callback_query_handler(
+    func=lambda call: call.data == "verify_join"
+)
+def verify_join(call):
+
+    user_id = call.from_user.id
+
+    for channel, link in CHANNELS:
+        try:
+            member = bot.get_chat_member(
+                channel,
+                user_id
+            )
+
+            if member.status not in (
+                "member", "administrator", "creator"
+            ):
+                bot.answer_callback_query(
+                    call.id,
+                    "❌ Join both channels first!",
+                    show_alert=True
+                )
+                return
+
+        except Exception:
+            bot.answer_callback_query(
+                call.id,
+                "⚠️ Membership check failed!",
+                show_alert=True
+            )
+            return
+
+    CHANNEL_VERIFIED_USERS.add(user_id)
+
+    bot.answer_callback_query(
+        call.id,
+        "✅ Both channels verified!"
+    )
+
+    bot.send_message(
+        call.message.chat.id,
+        "✅ Channel verification successful!\n\n"
+        "🔐 Enter password: RZBOT"
+    )
+# ---------------- PASSWORD VERIFICATION ---------------- #
+
+@bot.message_handler(
+    func=lambda m: (
+        m.from_user.id in CHANNEL_VERIFIED_USERS
+        and m.from_user.id not in AUTHORIZED_USERS
+        and not (m.text or "").startswith("/")
+    ),
+    content_types=['text']
+)
+def password_handler(message):
+
+    user_id = message.from_user.id
+
+    if message.text.strip() == ACCESS_PASSWORD:
+
+        AUTHORIZED_USERS.add(user_id)
+
+        bot.reply_to(
+            message,
+            "✅ Password verified!\n\n"
+            "🎉 Access granted!\n"
+            "Send /start to continue."
+        )
+
+    else:
+        bot.reply_to(
+            message,
+            "❌ Wrong password! Try again."
+        )
+# ---------------- ACCESS CHECK ---------------- #
+
+def is_authorized(message):
+    return message.from_user.id in AUTHORIZED_USERS
 
 @bot.message_handler(commands=['login'])
 def login_handler(message):
