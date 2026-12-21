@@ -12,7 +12,7 @@ import base64
 import os
 
 # ---------------- CONFIG ---------------- #
-BOT_TOKEN = "7568544417:AAEF394yGJncJZUC_P1c2rFLXk8rgQPvGL8"  # <-- Replace with your bot token
+BOT_TOKEN = "9199029928:AAGu0QUZqylRzN04lGlIhmPL6XAZ1empC28"  # <-- Replace with your bot token
 bot = telebot.TeleBot(BOT_TOKEN)
 
 # Encryption key (in memory only)
