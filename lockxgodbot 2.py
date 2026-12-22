@@ -153,41 +153,37 @@ def report_instagram(chat_id, target_id, sessionid, csrftoken, reportType, delay
     bot.edit_message_text(chat_id=chat_id, message_id=msg.message_id, text="🛑 Reporting stopped.")
 
 # ---------------- LOGIN ---------------- #
-def login_user(chat_id, username, password):
-    try:
-        r1 = post(
-            'https://i.instagram.com/api/v1/accounts/login/',
-            headers={'User-Agent': 'Instagram 114.0.0.38.120 Android', "Accept": "*/*"},
-            data={'_uuid': uid, 'password': password, 'username': username, 'device_id': uid,
-                  'from_reg': 'false', '_csrftoken': 'missing', 'login_attempt_count': '0'},
-            allow_redirects=True
-        )
-        if 'logged_in_user' in r1.text:
-            sessionid = r1.cookies['sessionid']
-            csrftoken = r1.cookies['csrftoken']
-            store_session(chat_id, username, sessionid, csrftoken)
-            bot.send_message(chat_id, f"✅ Logged in as @{username}.\nUse /report, /singlereport or /bulkreport now.")
-        else:
-            bot.send_message(chat_id, f"❌ Login failed: {r1.text[:100]}")
-    except Exception as e:
-        bot.send_message(chat_id, f"❌ Login error: {str(e)}")
+@router.message(S.username)
+async def get_username(msg: Message, state: FSMContext):
+    if not msg.text:
+        return await msg.answer("Send the username as text.")
+    await state.update_data(username=msg.text.strip().lstrip("@"))
+    await state.set_state(S.password)
 
-def login_with_session(chat_id, sessionid):
-    try:
-        s = Session()
-        s.cookies.set("sessionid", sessionid)
-        r = s.get("https://i.instagram.com/api/v1/accounts/current_user/", headers={
-            "User-Agent": "Instagram 114.0.0.38.120 Android"
-        })
-        csrftoken = r.cookies.get("csrftoken", "")
-        if r.status_code == 200 and csrftoken:
-            username = r.json()['user']['username']
-            store_session(chat_id, username, sessionid, csrftoken)
-            bot.send_message(chat_id, f"✅ Logged in as @{username} using sessionid.\nNow use /report or /bulkreport.")
-        else:
-            bot.send_message(chat_id, "❌ Invalid sessionid or unable to fetch csrftoken.")
-    except Exception as e:
-        bot.send_message(chat_id, f"❌ Session login failed: {str(e)}")
+@router.message(S.password)
+async def get_password(msg: Message, state: FSMContext):
+    if not msg.text:
+        return await msg.answer("Send the password as text.")
+
+    uid = msg.from_user.id
+    password = msg.text.strip()
+    username = (await state.get_data()).get("username", "")
+
+    if not username:
+        await state.clear()
+        return await msg.answer("Username lost — /start again.")
+
+    await state.update_data(password=password)
+
+    api = _new_client()
+    await asyncio.to_thread(api.login, username, password)
+    await _after_login(uid, msg, state, api, wait)
+
+@router.message(S.twofa)
+async def get_twofa(msg: Message, state: FSMContext):
+
+@router.message(S.session)
+async def get_session(msg: Message, state: FSMContext):
 
 # ---------------- BOT HANDLERS ---------------- #
 
