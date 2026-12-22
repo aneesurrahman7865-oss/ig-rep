@@ -276,7 +276,7 @@ def verify_join(call):
     bot.send_message(
         call.message.chat.id,
         "✅ Channel verification successful!\n\n"
-        "🔐 Enter password: RZBOT"
+        "🔐 Enter password:"
     )
 # ---------------- PASSWORD VERIFICATION ---------------- #
 
